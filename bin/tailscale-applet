@@ -1,0 +1,13 @@
+#!/usr/bin/env python3
+# tailscale-applet: the shared core's command line, called by every desktop's applet.
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Run the tailscale-applet command line from this checkout; see core/tailscale_applet/cli.py."""
+
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "core"))
+
+from tailscale_applet.cli import main  # noqa: E402
+
+sys.exit(main())

@@ -1,0 +1,94 @@
+{
+  "status": {
+    "Version": "1.80.0",
+    "TUN": true,
+    "BackendState": "Running",
+    "AuthURL": "",
+    "TailscaleIPs": [
+      "100.64.0.1",
+      "fd7a:115c:a1e0::1"
+    ],
+    "Self": {
+      "ID": "n1",
+      "HostName": "laptop",
+      "DNSName": "laptop.example.ts.net.",
+      "OS": "linux",
+      "TailscaleIPs": [
+        "100.64.0.1",
+        "fd7a:115c:a1e0::1"
+      ],
+      "Online": true,
+      "ExitNode": false,
+      "ExitNodeOption": false,
+      "UserID": 1001
+    },
+    "Health": [],
+    "MagicDNSSuffix": "example.ts.net",
+    "CurrentTailnet": {
+      "Name": "tailnet.example.ts.net",
+      "MagicDNSSuffix": "example.ts.net",
+      "MagicDNSEnabled": true
+    },
+    "Peer": {
+      "nodekey:0000000000000000000000000000000000000000000000000000000000000002": {
+        "ID": "n2",
+        "HostName": "Desktop",
+        "DNSName": "desktop.example.ts.net.",
+        "OS": "macOS",
+        "TailscaleIPs": [
+          "100.64.0.2",
+          "fd7a:115c:a1e0::2"
+        ],
+        "Online": true,
+        "ExitNode": false,
+        "ExitNodeOption": false,
+        "UserID": 1001
+      },
+      "nodekey:0000000000000000000000000000000000000000000000000000000000000003": {
+        "ID": "n3",
+        "HostName": "winbox",
+        "DNSName": "winbox.example.ts.net.",
+        "OS": "windows",
+        "TailscaleIPs": [
+          "100.64.0.3",
+          "fd7a:115c:a1e0::3"
+        ],
+        "Online": true,
+        "ExitNode": false,
+        "ExitNodeOption": false,
+        "UserID": 1001
+      },
+      "nodekey:0000000000000000000000000000000000000000000000000000000000000004": {
+        "ID": "n4",
+        "HostName": "phone",
+        "DNSName": "phone.example.ts.net.",
+        "OS": "android",
+        "TailscaleIPs": [
+          "100.64.0.4",
+          "fd7a:115c:a1e0::4"
+        ],
+        "Online": true,
+        "ExitNode": false,
+        "ExitNodeOption": false,
+        "UserID": 1001
+      }
+    }
+  },
+  "statusError": "",
+  "accounts": null,
+  "accountsError": "Access denied: profiles access denied",
+  "prefs": {
+    "ControlURL": "https://controlplane.tailscale.com",
+    "RouteAll": false,
+    "ExitNodeID": "",
+    "ExitNodeIP": "",
+    "CorpDNS": true,
+    "RunSSH": false,
+    "WantRunning": true,
+    "LoggedOut": false,
+    "Hostname": "",
+    "OperatorUser": ""
+  },
+  "user": "user",
+  "missing": false
+}

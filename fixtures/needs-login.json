@@ -1,0 +1,35 @@
+{
+  "status": {
+    "Version": "1.80.0",
+    "TUN": true,
+    "BackendState": "NeedsLogin",
+    "AuthURL": "https://login.tailscale.com/a/0123456789abcd",
+    "TailscaleIPs": null,
+    "Self": null,
+    "Health": [],
+    "MagicDNSSuffix": "example.ts.net",
+    "CurrentTailnet": {
+      "Name": "tailnet.example.ts.net",
+      "MagicDNSSuffix": "example.ts.net",
+      "MagicDNSEnabled": true
+    },
+    "Peer": {}
+  },
+  "statusError": "",
+  "accounts": null,
+  "accountsError": "",
+  "prefs": {
+    "ControlURL": "https://controlplane.tailscale.com",
+    "RouteAll": false,
+    "ExitNodeID": "",
+    "ExitNodeIP": "",
+    "CorpDNS": true,
+    "RunSSH": false,
+    "WantRunning": true,
+    "LoggedOut": true,
+    "Hostname": "",
+    "OperatorUser": "user"
+  },
+  "user": "user",
+  "missing": false
+}

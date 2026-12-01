@@ -1,0 +1,9 @@
+{
+  "status": null,
+  "statusError": "failed to connect to local tailscaled; it doesn't appear to be running (sudo systemctl start tailscaled ?)",
+  "accounts": null,
+  "accountsError": "",
+  "prefs": null,
+  "user": "user",
+  "missing": false
+}

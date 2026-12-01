@@ -1,0 +1,17 @@
+{
+  "status": {
+    "Version": "1.80.0",
+    "BackendState": "Starting",
+    "AuthURL": "",
+    "TailscaleIPs": null,
+    "Self": null,
+    "Health": null,
+    "Peer": null
+  },
+  "statusError": "",
+  "accounts": null,
+  "accountsError": "",
+  "prefs": null,
+  "user": "user",
+  "missing": false
+}
