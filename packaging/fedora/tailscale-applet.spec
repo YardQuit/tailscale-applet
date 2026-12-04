@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 Name:           tailscale-applet
-Version:        0.1.0
+Version:        0.1.1
 Release:        1%{?dist}
 Summary:        Tailscale machines and actions in the desktop's top bar
 # The licence is GPL-3.0-or-later; core/tailscale_applet/model.py adapts code
@@ -50,5 +50,12 @@ python3 -m unittest discover -s tests
 %{_datadir}/quickshell/bar-applets/tailscale/
 
 %changelog
+* Fri Dec 04 2026 YardQuit <yardquit@pm.me> - 0.1.1-1
+- Waiting for an admin's approval is shown as such; the switch turns
+  Tailscale off instead of waiting on tailscale up.
+- An exit node in use stays listed when it is a Mullvad node.
+- Peer host names lose control characters; notifications escape markup.
+- Opening the login page no longer waits for the browser.
+
 * Tue Dec 01 2026 YardQuit <yardquit@pm.me> - 0.1.0-1
 - First release.
