@@ -63,8 +63,9 @@ jobs:
           api="repos/${GITHUB_REPOSITORY}/git"
           ref="$(gh api "${api}/ref/tags/${GITHUB_REF_NAME}" --jq '.object.type + " " + .object.sha')"
           [ "${ref%% *}" = tag ] || { echo "Tag ${GITHUB_REF_NAME} is not an annotated, signed tag" >&2; exit 1; }
-          verified="$(gh api "${api}/tags/${ref#* }" --jq .verification.verified)"
-          [ "${verified}" = true ] || { echo "Tag ${GITHUB_REF_NAME} has no verified signature" >&2; exit 1; }
+          tag="$(gh api "${api}/tags/${ref#* }" --jq '(.verification.verified | tostring) + " " + .object.sha')"
+          [ "${tag%% *}" = true ] || { echo "Tag ${GITHUB_REF_NAME} has no verified signature" >&2; exit 1; }
+          [ "${tag#* }" = "${GITHUB_SHA}" ] || { echo "Tag ${GITHUB_REF_NAME} moved since it was pushed" >&2; exit 1; }
           git merge-base --is-ancestor "${GITHUB_SHA}" origin/master || {
             echo "Tag ${GITHUB_REF_NAME} is not on master" >&2
             exit 1

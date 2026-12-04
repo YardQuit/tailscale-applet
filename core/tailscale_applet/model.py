@@ -12,6 +12,8 @@ import unicodedata
 # Longest text taken from a command before it is cut, in characters.
 ELIDE_LIMIT = 140
 MULLVAD_SUFFIX = ".mullvad.ts.net"
+# Characters that change the direction text is shown in.
+BIDI_CONTROLS = frozenset("\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
 
 
 def elide(text, limit=ELIDE_LIMIT):
@@ -33,13 +35,15 @@ def short_dns_name(name):
 
 
 def printable(text):
-    """TEXT without control and format characters (Unicode category C), such as newlines and bidi controls.
+    """TEXT without control characters, line and paragraph separators and bidi controls.
 
     A peer chooses its own host name; this keeps such a name from breaking a
     line, reordering what is shown or running as a command when pasted into a
-    terminal.
+    terminal. Other format characters stay, such as the joiners emoji and
+    some scripts need.
     """
-    return "".join(char for char in str(text or "") if not unicodedata.category(char).startswith("C"))
+    return "".join(char for char in str(text or "")
+                   if unicodedata.category(char) not in ("Cc", "Zl", "Zp") and char not in BIDI_CONTROLS)
 
 
 def display_host_name(host_name, dns_name):

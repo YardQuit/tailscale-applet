@@ -14,8 +14,8 @@
 #                           niwaniwa's
 #   make dist               build the source archive
 #                           build/dist/tailscale-applet-VERSION.tar.gz from
-#                           the files git tracks (the whole tree outside a git
-#                           checkout)
+#                           the files git tracks (the whole tree where there is
+#                           no .git; it fails when git cannot read the checkout)
 #   make version            print the version
 #   make clean              remove build/
 #
@@ -59,14 +59,15 @@ install-quickshell:
 dist:
 	rm -rf $(DIST)
 	mkdir -p $(DIST)
-	if git ls-files --error-unmatch Makefile >/dev/null 2>&1; then \
-		git ls-files -z | sed -z 's,^,./,'; \
+	if [ -e .git ]; then \
+		git ls-files -z > $(BUILD)/files && sed -zi 's,^,./,' $(BUILD)/files; \
 	else \
-		printf '.\0'; \
-	fi | tar --exclude=./.git --exclude=./build --exclude=./.project \
+		printf '.\0' > $(BUILD)/files; \
+	fi
+	tar --exclude=./.git --exclude=./build --exclude=./.project \
 		--exclude=__pycache__ --sort=name --owner=0 --group=0 --numeric-owner \
 		--transform 's,^\.,tailscale-applet-$(VERSION),' --null \
-		-czf $(DIST)/tailscale-applet-$(VERSION).tar.gz -T -
+		-czf $(DIST)/tailscale-applet-$(VERSION).tar.gz -T $(BUILD)/files
 
 version:
 	@echo $(VERSION)

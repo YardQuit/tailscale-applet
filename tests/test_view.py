@@ -201,6 +201,12 @@ class MachinesTest(unittest.TestCase):
         self.assertEqual(row["copyName"], ["copy", "--", "nasrm -rf ~[2J"])
         self.assertEqual(model.display_host_name("\n\t", "box.example.ts.net."), "box")
 
+    def test_line_separators_go_and_joiners_stay(self):
+        """Line and paragraph separators are removed; joiners in emoji and scripts are kept."""
+        self.assertEqual(model.display_host_name("a\u2028b\u2029c\x85d", ""), "abcd")
+        self.assertEqual(model.display_host_name("dev\U0001F468\u200d\U0001F4BB", ""), "dev\U0001F468\u200d\U0001F4BB")
+        self.assertEqual(model.display_host_name("\u0645\u06cc\u200c\u062e", ""), "\u0645\u06cc\u200c\u062e")
+
     def test_missing_addresses_give_no_copy_actions(self):
         """A machine without addresses has no copy actions."""
         state = support.fixture("connected")

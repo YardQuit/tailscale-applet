@@ -38,7 +38,8 @@ build_fedora() {
     rm -rf "$work" "$out"
     mkdir -p "$work"/{SOURCES,RPMS,SRPMS,BUILD,SPECS} "$out"
     make dist
-    cp "build/dist/tailscale-applet-$version.tar.gz" "$work/SOURCES/" "$out/"
+    cp "build/dist/tailscale-applet-$version.tar.gz" "$work/SOURCES/"
+    cp "build/dist/tailscale-applet-$version.tar.gz" "$out/"
     # quickshell is not in Fedora, so the RPM is installed with rpm -i
     # --nodeps (and --nosignature, as the build is not signed) after its other
     # requirements are installed by hand.

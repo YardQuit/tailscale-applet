@@ -11,10 +11,11 @@
 # compositor, so the copy makes it a FloatingWindow) and run on Qt's offscreen platform from a test
 # shell.qml that holds BarWidget in a stand-in bar window with every theme property niwaniwa passes, and
 # opens the popup. The core is on the PATH through a wrapper that answers status with the saved state
-# "connected" and only logs actions (taking half a second each), so no tailscaled is needed. Two actions
-# are asked for at once; both must reach the core, the second after the first. The core, the applet and
-# the wrapper are copies, so the checkout is never relabelled for the container. Zero QML errors or
-# warnings passes.
+# "connected" and only logs actions (taking half a second each), so no tailscaled is needed. Three actions
+# are asked for at once, the third the same as the first: the first and second must reach the core, in
+# turn (without the drop the queued second would give way to the first again). The empty view before the
+# first one must carry a switch with null arguments. The core, the applet and the wrapper are copies, so
+# the checkout is never relabelled for the container. Zero QML errors or warnings passes.
 #
 # set -e is deliberately absent: this reports rather than aborts.
 set -uo pipefail
@@ -70,6 +71,7 @@ ShellRoot {
                 readonly property int barHeight: 30
             }
             barWindow: bar
+            Component.onCompleted: console.warn("empty switch " + JSON.stringify(widget.view.toggle.args))
             Timer { interval: 1500; running: true; onTriggered: widget.open = true }
             Timer {
                 interval: 3000
@@ -77,6 +79,7 @@ ShellRoot {
                 onTriggered: {
                     widget.service.act(["first"], false);
                     widget.service.act(["second"], false);
+                    widget.service.act(["first"], false);
                 }
             }
             Timer {
@@ -112,13 +115,13 @@ log="$(podman run --rm --user 1000:1000 --network=none \
 problems='ERROR|WARN|Could not open|TypeError|ReferenceError|is not a type|unavailable|Cannot assign|not loaded'
 problems+='|will not function'
 errors="$(grep -E "${problems}" <<< "${log}" |
-    grep -vE 'Could not find an available backend|pipewire|greetd|window masks|qml: view ')"
+    grep -vE 'Could not find an available backend|pipewire|greetd|window masks|qml: (view |empty switch null)')"
 if [ -z "${errors}" ] && grep -q 'Configuration Loaded' <<< "${log}" &&
-    grep -q 'WARN qml: view connected [1-9]' <<< "${log}" &&
+    grep -q 'WARN qml: view connected [1-9]' <<< "${log}" && grep -q 'WARN qml: empty switch null' <<< "${log}" &&
     [ "$(grep '^action: ' <<< "${log}")" = $'action: first\naction: second' ]; then
     echo "  ok    the applet loads and its popup opens"
     exit 0
 fi
 echo "  FAIL  the applet loads and its popup opens"
-printf '        %s\n' "${errors:-no loaded configuration, no view with machines, or not both actions in turn}"
+printf '        %s\n' "${errors:-no loaded configuration, no view with machines, a switch before it, or wrong actions}"
 exit 1

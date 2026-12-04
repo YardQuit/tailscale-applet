@@ -20,13 +20,13 @@ Item {
     // The text of the last action, shown for 2.2 s, and whether it was a failure.
     property string message: ""
     property bool messageUrgent: false
-    // True while an action runs.
-    readonly property bool busy: actionProcess.running
+    // True from the start of an action until its end is handled (and any action queued behind it is done).
+    property bool busy: false
 
     readonly property var emptyView: ({
         ok: false, kind: "unknown", kindText: "Waiting for tailscale-applet", title: "", subtitle: "", error: "",
         badge: "",
-        crossed: true, dimmed: true, toggle: { shown: false, checked: false, hint: "", args: [] },
+        crossed: true, dimmed: true, toggle: { shown: false, checked: false, hint: "", args: null },
         offer: "", offerText: "", offerHint: "", offerArgs: [], light: false, machinesShown: false, machines: [],
         machinesTitle: "", machinesFilteredTitle: "", machinesEmpty: "", searchShown: false,
         exitNodesShown: false, exitNodes: [], accounts: [], accountsShown: false,
@@ -37,6 +37,8 @@ Item {
     property bool pollQueued: false
     // The command of the action asked for while another ran, or null.
     property var actionQueued: null
+    // True once the running action's process has started; a process that cannot start never does.
+    property bool actionStarted: false
 
     // Asks the core for a fresh view. A poll asked for while one runs happens once when it ends.
     function poll() {
@@ -49,16 +51,37 @@ Item {
     }
 
     // Runs one core action (the view's `args`, e.g. ["toggle"]). Asked for while another runs, it runs when
-    // that one ends; a later one asked for meanwhile takes its place. `notify` also sends a failure through
-    // the desktop's notifications (for a closed popup).
+    // that one ends; a later one asked for meanwhile takes its place, and one the same as the running one is
+    // dropped (a second toggle would undo the first). `notify` also sends a failure through the desktop's
+    // notifications (for a closed popup).
     function act(args, notify) {
         const command = ["tailscale-applet"].concat(notify ? ["--notify"] : [], args);
-        if (actionProcess.running) {
-            actionQueued = command;
+        if (busy) {
+            if (JSON.stringify(command) !== JSON.stringify(actionProcess.command))
+                actionQueued = command;
             return;
         }
+        start(command);
+    }
+
+    // Starts the action process with `command`.
+    function start(command) {
+        busy = true;
+        actionStarted = false;
         actionProcess.command = command;
         actionProcess.running = true;
+    }
+
+    // Handles the end of an action: polls soon, then runs the queued action if there is one.
+    function finish() {
+        soon.restart();
+        later.restart();
+        const next = actionQueued;
+        actionQueued = null;
+        if (next !== null)
+            start(next);
+        else
+            busy = false;
     }
 
     // Shows `text` in the message line for 2.2 s.
@@ -129,6 +152,16 @@ Item {
 
         stdout: StdioCollector { id: actionOut }
         stderr: StdioCollector { id: actionErr }
+        onStarted: service.actionStarted = true
+        // A process that cannot start (no core on the PATH) stops running without started or exited; the
+        // queue is dropped with it, so nothing runs long after its click.
+        onRunningChanged: {
+            if (!running && !service.actionStarted && service.busy)
+                Qt.callLater(() => {
+                    service.actionQueued = null;
+                    service.busy = false;
+                });
+        }
         onExited: code => Qt.callLater(() => {
             if (code === 0) {
                 const text = actionOut.text.trim();
@@ -139,13 +172,7 @@ Item {
                 if (text !== "")
                     service.say(text, true);
             }
-            soon.restart();
-            later.restart();
-            if (service.actionQueued !== null) {
-                actionProcess.command = service.actionQueued;
-                service.actionQueued = null;
-                actionProcess.running = true;
-            }
+            service.finish();
         })
     }
 }
