@@ -1,16 +1,20 @@
-#!/usr/bin/bash
-# quickshell-load.sh: loads the QuickShell applet inside niwaniwa's built image and fails on QML errors.
+#!/bin/bash
+# quickshell-load.sh: loads the QuickShell applet in niwaniwa's built image; fails on QML errors.
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Usage:
 #   ./tests/quickshell-load.sh [image]
 #
 # The image defaults to localhost/niwaniwa:latest; without podman or that image the check is skipped.
+# LOAD_TIMEOUT (seconds, default 15) is how long QuickShell runs.
 # quickshell/ is copied to a temporary folder (its popup is a layer-shell window, which needs a real
 # compositor, so the copy makes it a FloatingWindow) and run on Qt's offscreen platform from a test
 # shell.qml that holds BarWidget in a stand-in bar window with every theme property niwaniwa passes, and
 # opens the popup. The core is on the PATH through a wrapper that answers status with the saved state
-# "connected" and only logs actions, so no tailscaled is needed. Zero QML errors or warnings passes.
+# "connected" and only logs actions (taking half a second each), so no tailscaled is needed. Two actions
+# are asked for at once; both must reach the core, the second after the first. The core, the applet and
+# the wrapper are copies, so the checkout is never relabelled for the container. Zero QML errors or
+# warnings passes.
 #
 # set -e is deliberately absent: this reports rather than aborts.
 set -uo pipefail
@@ -28,8 +32,10 @@ trap 'rm -rf "${WORK}"' EXIT
 # The container's user is not the host's, so it reads the copies as "other".
 chmod 0755 "${WORK}"
 
-mkdir -m 0755 "${WORK}/q" "${WORK}/wrap"
+mkdir -m 0755 "${WORK}/q" "${WORK}/wrap" "${WORK}/app"
 cp "${ROOT}"/quickshell/* "${WORK}/q/"
+cp -r "${ROOT}/bin" "${ROOT}/core" "${ROOT}/fixtures" "${WORK}/app/"
+chmod -R a+rX "${WORK}/app"
 sed -i 's/^PanelWindow {/FloatingWindow {/; /anchors { top: true; bottom: true/d; /exclusionMode:/d; /WlrLayershell/d;
     s/^    id: popup$/    id: popup\n    implicitWidth: 700\n    implicitHeight: 900/' "${WORK}/q/Popup.qml"
 
@@ -65,7 +71,19 @@ ShellRoot {
             }
             barWindow: bar
             Timer { interval: 1500; running: true; onTriggered: widget.open = true }
-            Timer { interval: 4000; running: true; onTriggered: console.warn("view " + widget.view.kind + " " + widget.view.machines.length) }
+            Timer {
+                interval: 3000
+                running: true
+                onTriggered: {
+                    widget.service.act(["first"], false);
+                    widget.service.act(["second"], false);
+                }
+            }
+            Timer {
+                interval: 4500
+                running: true
+                onTriggered: console.warn("view " + widget.view.kind + " " + widget.view.machines.length)
+            }
         }
     }
 }
@@ -78,6 +96,7 @@ if [ "$1" = status ]; then
     shift
     exec python3 -I /app/bin/tailscale-applet status "$@" --preview connected
 fi
+sleep 0.5
 echo "$*" >> /tmp/rt/actions.log
 echo done
 SH
@@ -85,18 +104,21 @@ chmod 0755 "${WORK}/wrap/tailscale-applet"
 
 log="$(podman run --rm --user 1000:1000 --network=none \
     -e HOME=/tmp -e XDG_RUNTIME_DIR=/tmp/rt -e QT_QPA_PLATFORM=offscreen -e LANG=C.UTF-8 \
-    -e PATH=/wrap:/usr/local/bin:/usr/bin:/bin:/usr/sbin \
-    -v "${WORK}/q:/q:ro,Z" -v "${WORK}/wrap:/wrap:ro,Z" \
-    -v "${ROOT}/bin:/app/bin:ro,Z" -v "${ROOT}/core:/app/core:ro,Z" -v "${ROOT}/fixtures:/app/fixtures:ro,Z" \
-    "${IMAGE}" bash -c 'mkdir -m700 -p /tmp/rt; timeout 8 qs --no-color -p /q/shell.qml' 2>&1)"
+    -e PATH=/wrap:/usr/local/bin:/usr/bin:/bin:/usr/sbin -e LOAD_TIMEOUT="${LOAD_TIMEOUT:-15}" \
+    -v "${WORK}/q:/q:ro,Z" -v "${WORK}/wrap:/wrap:ro,Z" -v "${WORK}/app:/app:ro,Z" \
+    "${IMAGE}" bash -c 'mkdir -m700 -p /tmp/rt; timeout "${LOAD_TIMEOUT}" qs --no-color -p /q/shell.qml;
+        sed "s/^/action: /" /tmp/rt/actions.log 2>/dev/null' 2>&1)"
 
-errors="$(grep -E 'ERROR|WARN|Could not open|TypeError|ReferenceError|is not a type|unavailable|Cannot assign|not loaded|will not function' <<< "${log}" |
+problems='ERROR|WARN|Could not open|TypeError|ReferenceError|is not a type|unavailable|Cannot assign|not loaded'
+problems+='|will not function'
+errors="$(grep -E "${problems}" <<< "${log}" |
     grep -vE 'Could not find an available backend|pipewire|greetd|window masks|qml: view ')"
 if [ -z "${errors}" ] && grep -q 'Configuration Loaded' <<< "${log}" &&
-    grep -q 'WARN qml: view connected [1-9]' <<< "${log}"; then
+    grep -q 'WARN qml: view connected [1-9]' <<< "${log}" &&
+    [ "$(grep '^action: ' <<< "${log}")" = $'action: first\naction: second' ]; then
     echo "  ok    the applet loads and its popup opens"
     exit 0
 fi
 echo "  FAIL  the applet loads and its popup opens"
-printf '        %s\n' "${errors:-no loaded configuration, or no view with machines from the core}"
+printf '        %s\n' "${errors:-no loaded configuration, no view with machines, or not both actions in turn}"
 exit 1

@@ -16,6 +16,8 @@ Item {
     property real rightEdge: 0
     // The core's latest view (an empty "unknown" one before the first), for tests.
     readonly property var view: backend.shown
+    // The service that talks to the core, for tests.
+    readonly property var service: backend
 
     readonly property int iconSize: Math.round((theme?.barFontSize ?? 13) * 1.15)
 

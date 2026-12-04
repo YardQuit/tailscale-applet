@@ -479,8 +479,7 @@ PanelWindow {
                 : !entry ? ""
                 : entry.kind === "toggle" ? popup.view.toggle.hint
                 : entry.kind === "offer" ? popup.view.offerHint
-                : entry.kind === "account" ? popup.texts.renameHint
-                : entry.kind === "exit" ? entry.row.hint : popup.texts.copyHint
+                : entry.kind === "account" || entry.kind === "exit" ? entry.row.hint : popup.texts.copyHint
             color: popup.theme.muted
             font.family: popup.theme.font
             font.pixelSize: popup.theme.fontSizeSmall

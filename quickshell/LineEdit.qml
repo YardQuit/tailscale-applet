@@ -14,7 +14,7 @@ Rectangle {
     readonly property bool editing: input.activeFocus
     signal accepted
     signal escaped
-    // Down, Up and Tab are passed on, so a list can take the cursor over.
+    // Down and Up are passed on, so a list can take the cursor over.
     signal moved(int step)
 
     implicitHeight: input.implicitHeight + 8
