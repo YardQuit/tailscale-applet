@@ -7,6 +7,7 @@ Profile IDs, addresses and the user name are checked before they reach a
 command line, so a value can never pass for an option.
 """
 
+import html
 import ipaddress
 import os
 import re
@@ -77,19 +78,23 @@ def down():
 
 
 def toggle():
-    """Turn Tailscale off when it runs, log in when it needs that, else turn it on."""
+    """Turn Tailscale off when it runs or waits for approval, log in when it needs that, else turn it on."""
     try:
         state = read_status().get("BackendState")
     except CommandError:
         state = None
-    if state == "Running":
+    if state in ("Running", "NeedsMachineAuth"):
         return down()
     return login() if state == "NeedsLogin" else up()
 
 
 def open_url(url):
-    """Open URL in the browser."""
-    result = tailscale.run(["xdg-open", url], tailscale.ACTION_TIMEOUT, leaves_child=True)
+    """Open URL in the browser.
+
+    xdg-open may run the browser itself and stay until it closes, so it is not
+    waited for past the first seconds (see tailscale.launch).
+    """
+    result = tailscale.launch(["xdg-open", url])
     if result.code != 0:
         raise CommandError(elide(tailscale.failure_text(result, "xdg-open")))
     return "Opened the login page in your browser"
@@ -152,7 +157,7 @@ def switch(profile_id):
     except CommandError:
         label = profile_id
     cli(["switch", profile_id])
-    return f"Switched to {label}"
+    return elide(f"Switched to {label}")
 
 
 def rename(profile_id, name):
@@ -172,7 +177,7 @@ def rename(profile_id, name):
         raise CommandError("No such connection")
     if profile_id == selected:
         cli(["set", f"--nickname={name}"])
-        return f"Renamed to {name}"
+        return elide(f"Renamed to {name}")
     failure = None
     try:
         cli(["switch", profile_id])
@@ -185,7 +190,7 @@ def rename(profile_id, name):
         failure = failure or error
     if failure:
         raise failure
-    return f"Renamed to {name}"
+    return elide(f"Renamed to {name}")
 
 
 def exit_node(target):
@@ -205,7 +210,7 @@ def exit_node(target):
     except (CommandError, AttributeError):
         pass
     cli(["set", f"--exit-node={address}"])
-    return f"Using exit node {title}"
+    return elide(f"Using exit node {title}")
 
 
 def allow_operator():
@@ -224,13 +229,18 @@ def copy(text):
     result = tailscale.run(["wl-copy"], tailscale.ACTION_TIMEOUT, stdin=text, leaves_child=True)
     if result.code != 0:
         raise CommandError(elide(tailscale.failure_text(result, "wl-copy")))
-    return f"Copied {text}"
+    return elide(f"Copied {text}")
 
 
 def notify(message):
-    """Show MESSAGE as a desktop notification; a notification that cannot be shown is ignored."""
+    """Show MESSAGE as a desktop notification; a notification that cannot be shown is ignored.
+
+    Notification services read the body as simple markup, so &, < and > are
+    escaped to show as written.
+    """
     try:
-        tailscale.run(["notify-send", "--app-name=tailscale-applet", "--", "Tailscale", message],
+        tailscale.run(["notify-send", "--app-name=tailscale-applet", "--", "Tailscale",
+                       html.escape(message, quote=False)],
                       tailscale.ACTION_TIMEOUT)
     except CommandError:
         pass

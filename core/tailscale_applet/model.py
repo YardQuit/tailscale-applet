@@ -7,6 +7,7 @@ Heinemeier Hansson, under the MIT licence in LICENSES/MIT.txt.
 """
 
 import re
+import unicodedata
 
 # Longest text taken from a command before it is cut, in characters.
 ELIDE_LIMIT = 140
@@ -27,16 +28,27 @@ def clean_dns_name(name):
 
 def short_dns_name(name):
     """The first label of the DNS name NAME, or "" when it is empty."""
-    name = clean_dns_name(name)
+    name = printable(clean_dns_name(name))
     return name.split(".")[0] if name else ""
+
+
+def printable(text):
+    """TEXT without control and format characters (Unicode category C), such as newlines and bidi controls.
+
+    A peer chooses its own host name; this keeps such a name from breaking a
+    line, reordering what is shown or running as a command when pasted into a
+    terminal.
+    """
+    return "".join(char for char in str(text or "") if not unicodedata.category(char).startswith("C"))
 
 
 def display_host_name(host_name, dns_name):
     """The name to show for a machine: its host name, else the first DNS label, else "Unknown".
 
-    An empty host name and "localhost" count as no name.
+    An empty host name and "localhost" count as no name. Control and format
+    characters are removed (see printable).
     """
-    host = str(host_name or "")
+    host = printable(host_name).strip()
     if host and host.lower() != "localhost":
         return host
     return short_dns_name(dns_name) or host or "Unknown"

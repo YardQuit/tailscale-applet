@@ -23,11 +23,14 @@ import pwd
 import shutil
 import subprocess
 import tempfile
+import threading
 
 # Seconds each command of the status command may take.
 STATUS_TIMEOUT = 10
 # Seconds each `tailscale` call of an action may take.
 ACTION_TIMEOUT = 30
+# Seconds a launched command (see launch) is given to fail before it counts as started.
+LAUNCH_WAIT = 3
 
 Result = collections.namedtuple("Result", "code out err")
 
@@ -69,6 +72,33 @@ def run(argv, timeout=None, stdin=None, leaves_child=False):
         raise CommandError(f"{argv[0]} did not finish within {timeout:g} s") from None
     except OSError as error:
         raise CommandError(f"Could not run {argv[0]}: {error.strerror or error}") from None
+
+
+def launch(argv, wait=None):
+    """Start the command ARGV (a list) in its own session and return a Result once it is under way.
+
+    For commands that may stay running for as long as what they start (xdg-open
+    can run the browser itself). When ARGV exits within WAIT seconds (default
+    LAUNCH_WAIT) the Result
+    holds its exit code and output, as for run with LEAVES_CHILD; when it is
+    still running then, it is left to go on and the Result has code 0. Raises
+    CommandError when the command is not installed or cannot start.
+    """
+    with tempfile.TemporaryFile() as sink:
+        try:
+            process = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=sink, stderr=subprocess.STDOUT,
+                                       start_new_session=True)
+        except FileNotFoundError:
+            raise CommandError(not_installed(argv[0])) from None
+        except OSError as error:
+            raise CommandError(f"Could not run {argv[0]}: {error.strerror or error}") from None
+        try:
+            code = process.wait(LAUNCH_WAIT if wait is None else wait)
+        except subprocess.TimeoutExpired:
+            threading.Thread(target=process.wait, daemon=True).start()
+            return Result(0, "", "")
+        sink.seek(0)
+        return Result(code, "", sink.read().decode("utf-8", "replace"))
 
 
 def current_user():

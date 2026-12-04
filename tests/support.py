@@ -88,9 +88,11 @@ class CheckedTestCase(unittest.TestCase):
     """A test case that fails when one of its tests reached a poison command."""
 
     def setUp(self):
+        """Remember how many real commands have already run."""
         self.poisoned_before = len(poison_calls())
 
     def tearDown(self):
+        """Fail if a real command ran during the test."""
         self.assertEqual(poison_calls()[self.poisoned_before:], [], "a real command would have run")
 
 
@@ -132,6 +134,7 @@ class FakeTools:
     NAMES = GUARDED
 
     def __init__(self, output="", exit_code=0, on_path=True):
+        """Make a temporary folder with a bin directory for the stand-in commands."""
         self.folder = tempfile.TemporaryDirectory()
         self.base = pathlib.Path(self.folder.name)
         self.dir = self.base / "bin"

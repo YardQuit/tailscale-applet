@@ -6,7 +6,7 @@ shows is decided here; the field list is in the interface document.
 """
 
 from .model import (account_label, clean_dns_name, display_host_name, elide, filter_ipv4, filter_ipv6,
-                    is_mullvad_peer, os_kind)
+                    is_mullvad_peer, os_kind, printable)
 
 # The most machines shown without a search field.
 SEARCH_FROM = 9
@@ -20,20 +20,21 @@ KINDS = {
     "connected": ("Connected", ""),
     "disconnected": ("Disconnected", "Tailscale is disconnected"),
     "login": ("Needs login", "Log in to connect this device"),
+    "approval": ("Waiting for approval", "An admin of the tailnet has to approve this device"),
     "starting": ("Starting", "Tailscale is starting"),
     "unavailable": ("Tailscale is not running", "Start the tailscaled service"),
     "missing": ("Tailscale is not installed", "Tailscale CLI is not installed or not on PATH."),
     "unknown": ("Could not read Tailscale's state", None),
 }
 BACKEND_KINDS = {"Running": "connected", "Stopped": "disconnected", "NeedsLogin": "login",
-                 "NeedsMachineAuth": "login"}
+                 "NeedsMachineAuth": "approval"}
 OPERATOR_TEXT = "Allow this account to control Tailscale"
 OPERATOR_HINT = ("Asks for an administrator password once; then this account can turn Tailscale on and off "
                  "and change its settings.")
 
 
 def kind_of(state):
-    """The kind of a saved state: connected, disconnected, login, starting, unavailable or missing."""
+    """The kind of a saved state: connected, disconnected, login, approval, starting, unavailable or missing."""
     if state.get("missing"):
         return "missing"
     status = state.get("status")
@@ -45,14 +46,16 @@ def kind_of(state):
 def base_view(kind, error="", light=False):
     """A view of KIND with every field at its quiet value."""
     kind_text, subtitle = KINDS[kind]
-    toggle_hints = {"connected": "Turn Tailscale off", "login": "Log in to Tailscale"}
+    toggle_hints = {"connected": "Turn Tailscale off", "approval": "Turn Tailscale off",
+                    "login": "Log in to Tailscale"}
+    toggle_shown = kind not in ("missing", "unknown")
     return {
         "ok": kind != "unknown", "kind": kind, "kindText": kind_text, "title": "Tailscale",
         "subtitle": error if subtitle is None else subtitle, "error": error,
-        "badge": "login" if kind == "login" else "", "crossed": kind not in ("connected", "login"),
-        "dimmed": kind != "connected",
-        "toggle": {"shown": kind not in ("missing", "unknown"), "checked": kind == "connected",
-                   "hint": toggle_hints.get(kind, "Turn Tailscale on"), "args": ["toggle"]},
+        "badge": "login" if kind in ("login", "approval") else "",
+        "crossed": kind not in ("connected", "login", "approval"), "dimmed": kind != "connected",
+        "toggle": {"shown": toggle_shown, "checked": kind in ("connected", "approval"),
+                   "hint": toggle_hints.get(kind, "Turn Tailscale on"), "args": ["toggle"] if toggle_shown else None},
         "offer": "", "offerText": "", "offerHint": "", "offerArgs": [],
         "light": light, "machinesShown": kind == "connected", "machines": [], "machinesTitle": TEXTS["machines"],
         "machinesFilteredTitle": "MACHINES · %1 OF %2",
@@ -80,7 +83,7 @@ def copy_args(value):
 def machine_row(node_id, node, is_self):
     """The row of one machine; NODE is its entry of `tailscale status --json`."""
     title = display_host_name(node.get("HostName"), node.get("DNSName"))
-    dns = clean_dns_name(node.get("DNSName"))
+    dns = printable(clean_dns_name(node.get("DNSName")))
     ipv4 = (filter_ipv4(node.get("TailscaleIPs")) or [""])[0]
     ipv6 = (filter_ipv6(node.get("TailscaleIPs")) or [""])[0]
     caption = " · ".join(part for part in ("this device" if is_self else "", ipv4, dns) if part)
@@ -100,13 +103,16 @@ def machines_of(status):
 
 
 def exit_nodes_of(status):
-    """The exit-node rows: online peers offering one (not Mullvad nodes) and the one in use, by name."""
+    """The exit-node rows: online peers offering one (not Mullvad nodes) and the one in use, by name.
+
+    The one in use is always listed, Mullvad node or not, so it can be turned off.
+    """
     rows = []
     for node_id, peer in peers_of(status):
         in_use = peer.get("ExitNode") is True
         addresses = filter_ipv4(peer.get("TailscaleIPs"))
         offered = peer.get("ExitNodeOption") is True and peer.get("Online") is True
-        if (not (offered or in_use) or is_mullvad_peer(peer)) or not addresses:
+        if not in_use and (not offered or is_mullvad_peer(peer) or not addresses):
             continue
         rows.append({"key": node_id, "title": display_host_name(peer.get("HostName"), peer.get("DNSName")),
                      "active": in_use, "hint": "Disconnect" if in_use else "Connect",
@@ -118,6 +124,7 @@ def accounts_of(accounts):
     """The connection rows, in the order Tailscale lists them."""
     return [{"key": str(account.get("id") or ""), "title": account_label(account),
              "selected": account.get("selected") is True,
+             "hint": "In use" if account.get("selected") is True else "Switch to this connection",
              "args": None if account.get("selected") is True else ["switch", str(account.get("id") or "")],
              "renameArgs": ["rename", str(account.get("id") or ""), "--"]} for account in accounts or ()]
 
