@@ -16,7 +16,8 @@ jobs:
   fedora:
     name: Tests and Fedora package
     runs-on: ubuntu-24.04
-    container: registry.fedoraproject.org/fedora:45
+    # fedora:45 as of 2026-12-04; refreshed before each release.
+    container: registry.fedoraproject.org/fedora@sha256:fe6ef4b1c3ea4d14ef8e6c3ea7f37626a77929d2fd763bda45753361509823ef
     steps:
       - name: Install the tools the checkout needs
         run: dnf -y -q install git tar make python3
@@ -25,10 +26,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Test
-        run: python3 -m unittest discover -s tests
-
-      - name: Build and check the package
+      # The spec's %check runs the tests.
+      - name: Test, build and check the package
         run: packaging/build.sh fedora
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -47,12 +46,27 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Check the tag against the version
         run: |
-          version="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' core/tailscale_applet/__init__.py)"
+          version="$(make -s version)"
           [ "${GITHUB_REF_NAME}" = "v${version}" ] || {
             echo "Tag ${GITHUB_REF_NAME} does not match version ${version}" >&2
+            exit 1
+          }
+
+      - name: Check the tag is signed and on master
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          api="repos/${GITHUB_REPOSITORY}/git"
+          ref="$(gh api "${api}/ref/tags/${GITHUB_REF_NAME}" --jq '.object.type + " " + .object.sha')"
+          [ "${ref%% *}" = tag ] || { echo "Tag ${GITHUB_REF_NAME} is not an annotated, signed tag" >&2; exit 1; }
+          verified="$(gh api "${api}/tags/${ref#* }" --jq .verification.verified)"
+          [ "${verified}" = true ] || { echo "Tag ${GITHUB_REF_NAME} has no verified signature" >&2; exit 1; }
+          git merge-base --is-ancestor "${GITHUB_SHA}" origin/master || {
+            echo "Tag ${GITHUB_REF_NAME} is not on master" >&2
             exit 1
           }
 

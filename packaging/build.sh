@@ -6,14 +6,13 @@
 #
 # Run as root from the top of a checkout, in a fresh Fedora 45 container: it
 # installs the build tools, builds the RPM from the source archive that
-# make dist writes, puts it in build/packages/fedora/, then checks it: it
-# installs, the command runs and prints a connected view, the command is
-# executable and the QuickShell applet is in place.
+# make dist writes, puts both in build/packages/fedora/ (emptied first), then
+# checks the RPM: it installs, the command runs and prints a connected view,
+# the command is executable and the QuickShell applet is in place.
 set -euo pipefail
 
 distro=${1:?usage: packaging/build.sh fedora}
 top=$PWD
-version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' core/tailscale_applet/__init__.py)
 out=$top/build/packages/$distro
 work=$top/build/work-$distro
 
@@ -30,11 +29,16 @@ check_installed() {
     echo "package: installs, command runs, applet in place"
 }
 
+# Builds the source archive, RPM and source RPM, installs the RPM and checks it.
 build_fedora() {
-    dnf -y -q install rpm-build make python3 tar
+    dnf -y -q install rpm-build make python3 tar git
+    # The checkout belongs to another account than the container's root.
+    git config --global --add safe.directory "$top"
+    version=$(make -s version)
+    rm -rf "$work" "$out"
     mkdir -p "$work"/{SOURCES,RPMS,SRPMS,BUILD,SPECS} "$out"
     make dist
-    cp "build/dist/tailscale-applet-$version.tar.gz" "$work/SOURCES/"
+    cp "build/dist/tailscale-applet-$version.tar.gz" "$work/SOURCES/" "$out/"
     # quickshell is not in Fedora, so the RPM is installed with rpm -i
     # --nodeps (and --nosignature, as the build is not signed) after its other
     # requirements are installed by hand.

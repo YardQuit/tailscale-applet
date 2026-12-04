@@ -9,7 +9,8 @@ Summary:        Tailscale machines and actions in the desktop's top bar
 # from Omarchy's Tailscale widget, which is MIT (LICENSES/MIT.txt).
 License:        GPL-3.0-or-later AND MIT
 URL:            https://github.com/YardQuit/tailscale-applet
-Source0:        %{url}/archive/v%{version}/%{name}-%{version}.tar.gz
+# The archive make dist writes, published with each release.
+Source0:        %{url}/releases/download/v%{version}/%{name}-%{version}.tar.gz
 BuildArch:      noarch
 
 BuildRequires:  make
@@ -34,7 +35,7 @@ accounts and copying an address.
 %autosetup
 
 %install
-make install DESTDIR=%{buildroot} PREFIX=%{_prefix}
+make install DESTDIR=%{buildroot} PREFIX=%{_prefix} PYTHON_INTERPRETER=%{python3}
 
 %check
 python3 -m unittest discover -s tests

@@ -54,7 +54,7 @@ Tailscale". It asks for an administrator password once and runs
 
 | Folder | Holds |
 |---|---|
-| `core/tailscale_applet/` | The core: reading Tailscale, the view and the actions |
+| `core/tailscale_applet/` | The core: reading Tailscale, its view and actions |
 | `bin/` | The core's command, `tailscale-applet` |
 | `fixtures/` | Saved states for previews and tests (example data only) |
 | `quickshell/` | The QuickShell applet |
@@ -63,7 +63,7 @@ Tailscale". It asks for an administrator password once and runs
 
 ```sh
 make test        # the core's tests, then the QuickShell load check
-make dist        # build/dist/tailscale-applet-VERSION.tar.gz
+make dist        # build/dist/tailscale-applet-VERSION.tar.gz (tracked files)
 make install     # install under ~/.local
 ```
 
@@ -82,11 +82,13 @@ applet in `~/.local/share/quickshell/bar-applets/` instead of the installed
 one.
 
 `packaging/build.sh fedora`, run as root in a fresh `fedora:45` container from
-the top of a checkout, builds the RPM into `build/packages/fedora/` and checks
-it. CI does this for every pull request. The version is set in
-`core/tailscale_applet/__init__.py`; the spec repeats it and a test checks
-that they match. Pushing a tag `v<version>` publishes the RPM and its
-`SHA256SUMS`.
+the top of a checkout, builds the source archive and the RPM into
+`build/packages/fedora/` and checks the RPM. CI does this for every pull
+request. The version is set in `core/tailscale_applet/__init__.py` (`make
+version` prints it); the spec repeats it in `Version` and its newest
+changelog entry, and a test checks that they match. Pushing a signed tag
+`v<version>` on master publishes the source archive, the RPM, the source RPM
+and their `SHA256SUMS`.
 
 ## Credits
 

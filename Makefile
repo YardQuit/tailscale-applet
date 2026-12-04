@@ -13,11 +13,17 @@
 #                           applets from share/quickshell/bar-applets, such as
 #                           niwaniwa's
 #   make dist               build the source archive
-#                           build/dist/tailscale-applet-VERSION.tar.gz
+#                           build/dist/tailscale-applet-VERSION.tar.gz from
+#                           the files git tracks (the whole tree outside a git
+#                           checkout)
+#   make version            print the version
 #   make clean              remove build/
 #
-# DESTDIR is put in front of every installed path, for packaging. The version
-# is the one in core/tailscale_applet/__init__.py.
+# DESTDIR is put in front of every installed path, for packaging.
+# PYTHON_INTERPRETER is the first line's interpreter in the installed command
+# (default "/usr/bin/env python3"; packages name the system one). The version
+# is the one in core/tailscale_applet/__init__.py, and the other scripts read
+# it with make version.
 
 VERSION := $(shell sed -n 's/^__version__ = "\(.*\)"/\1/p' core/tailscale_applet/__init__.py)
 PREFIX ?= $(HOME)/.local
@@ -26,10 +32,9 @@ CORE_DIR := $(DESTDIR)$(PREFIX)/share/tailscale-applet
 QUICKSHELL_DIR := $(DESTDIR)$(PREFIX)/share/quickshell/bar-applets/tailscale
 BUILD := build
 DIST := $(BUILD)/dist
-# The interpreter named in the first line of the installed command.
-PYTHON_INTERPRETER ?= /usr/bin/python3
+PYTHON_INTERPRETER ?= /usr/bin/env python3
 
-.PHONY: test install install-core install-quickshell dist clean
+.PHONY: test install install-core install-quickshell dist version clean
 
 test:
 	python3 -m unittest discover -s tests
@@ -42,7 +47,8 @@ install-core:
 	mkdir -p $(CORE_DIR) $(DESTDIR)$(PREFIX)/bin
 	cp -r bin core fixtures $(CORE_DIR)/
 	find $(CORE_DIR) -name __pycache__ -type d -prune -exec rm -rf {} +
-	sed -i '1s|^#!/usr/bin/env python3$$|#!$(PYTHON_INTERPRETER)|' $(CORE_DIR)/bin/tailscale-applet
+	sed -i '1s|^#!.*$$|#!$(PYTHON_INTERPRETER)|' $(CORE_DIR)/bin/tailscale-applet
+	head -n 1 $(CORE_DIR)/bin/tailscale-applet | grep -qxF '#!$(PYTHON_INTERPRETER)'
 	ln -srf $(CORE_DIR)/bin/tailscale-applet $(DESTDIR)$(PREFIX)/bin/tailscale-applet
 
 install-quickshell:
@@ -53,10 +59,17 @@ install-quickshell:
 dist:
 	rm -rf $(DIST)
 	mkdir -p $(DIST)
-	tar --exclude=./.git --exclude=./build --exclude=./.project \
+	if git ls-files --error-unmatch Makefile >/dev/null 2>&1; then \
+		git ls-files -z | sed -z 's,^,./,'; \
+	else \
+		printf '.\0'; \
+	fi | tar --exclude=./.git --exclude=./build --exclude=./.project \
 		--exclude=__pycache__ --sort=name --owner=0 --group=0 --numeric-owner \
-		--transform 's,^\.,tailscale-applet-$(VERSION),' \
-		-czf $(DIST)/tailscale-applet-$(VERSION).tar.gz .
+		--transform 's,^\.,tailscale-applet-$(VERSION),' --null \
+		-czf $(DIST)/tailscale-applet-$(VERSION).tar.gz -T -
+
+version:
+	@echo $(VERSION)
 
 clean:
 	rm -rf $(BUILD)
