@@ -19,9 +19,11 @@ Item {
     // The service that talks to the core, for tests.
     readonly property var service: backend
 
-    readonly property int iconSize: Math.round((theme?.barFontSize ?? 13) * 1.15)
+    // Omarchy's bar sizes: a 12 px icon in a 27 px slot at a 12 px bar font, both scaled with the font.
+    readonly property real barFontScale: (theme?.barFontSize ?? 12) / 12
+    readonly property int iconSize: Math.max(1, Math.round(12 * barFontScale))
 
-    implicitWidth: iconSize + 12
+    implicitWidth: Math.round(27 * barFontScale)
     implicitHeight: theme?.barHeight ?? 28
 
     Service {
